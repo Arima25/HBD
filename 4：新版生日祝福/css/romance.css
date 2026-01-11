@@ -1,0 +1,52 @@
+/* Romantic overlay and floating hearts */
+.romance-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 999;
+}
+
+.romance-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.romance-heart {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: #ff6fa9;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  opacity: 0.9;
+  animation: romance-float 2.6s ease-out forwards;
+  box-shadow: 0 0 8px rgba(255, 105, 150, 0.55);
+}
+.romance-heart::before,
+.romance-heart::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  border-radius: 50%;
+}
+.romance-heart::before { left: -7px; top: 0; }
+.romance-heart::after { left: 0; top: -7px; }
+
+@keyframes romance-float {
+  0% { transform: translateY(0) rotate(45deg) scale(0.9); opacity: 0.95; }
+  60% { transform: translateY(-60px) translateX(-6px) rotate(45deg) scale(1.05); opacity: 1; }
+  100% { transform: translateY(-110px) translateX(6px) rotate(45deg) scale(0.85); opacity: 0; }
+}
+
+/* Optional subtle pink glow for headings */
+.romance-glow {
+  color: #ff4f8b;
+  text-shadow: 0 0 10px rgba(255, 95, 150, 0.6), 0 0 20px rgba(255, 95, 150, 0.35);
+}

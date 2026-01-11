@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<script>
+  var _hmt = _hmt || [];
+  (function () {
+    var hm = document.createElement("script");
+    hm.src = "https://hm.baidu.com/hm.js?c923daf3182a4b0ce01878475080aadc";
+    var s = document.getElementsByTagName("script")[0];
+    s.parentNode.insertBefore(hm, s);
+  })();
+</script>
+
+<head>
+  <meta charset="UTF-8">
+  <title>Happy Birthday</title>
+  <link rel="stylesheet" href="../css/romance.css">
+
+</head>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: black;
+  }
+
+  canvas {
+    position: absolute;
+  }
+</style>
+
+<body>
+
+  <canvas></canvas>
+  <canvas></canvas>
+  <canvas></canvas>
+  <canvas id="snow"></canvas>
+  <canvas id="roses"></canvas>
+
+  <script>
+
+    function GetRequest() {
+      var url = decodeURI(location.search); //获取url中"?"符后的字串
+      var theRequest = new Object();
+      if (url.indexOf("?") != -1) {
+        var str = url.substr(1);
+        strs = str.split("&");
+        for (var i = 0; i < strs.length; i++) {
+          theRequest[strs[i].split("=")[0]] = unescape(strs[i].split("=")[1]);
+        }
+      }
+      return theRequest;
+    }
+    class Shard {
+      constructor(x, y, hue) {
+        this.x = x;
+        this.y = y;
+        this.hue = hue;
+        this.lightness = 50;
+        this.size = 15 + Math.random() * 10;
+        const angle = Math.random() * 2 * Math.PI;
+        const blastSpeed = 1 + Math.random() * 6;
+        this.xSpeed = Math.cos(angle) * blastSpeed;
+        this.ySpeed = Math.sin(angle) * blastSpeed;
+        this.target = getTarget();
+        this.ttl = 70;
+        this.timer = 0;
+      }
+      draw() {
+        ctx2.fillStyle = `hsl(${this.hue}, 100%, ${this.lightness}%)`;
+        ctx2.beginPath();
+        ctx2.arc(this.x, this.y, this.size, 0, 2 * Math.PI);
+        ctx2.closePath();
+        ctx2.fill();
+      }
+      update() {
+        if (this.target) {
+          const dx = this.target.x - this.x;
+          const dy = this.target.y - this.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const a = Math.atan2(dy, dx);
+          const tx = Math.cos(a) * 5;
+          const ty = Math.sin(a) * 5;
+          this.size = lerp(this.size, 1.5, 0.05);
+
+          if (dist < 5) {
+            this.lightness = lerp(this.lightness, 100, 0.01);
+            this.xSpeed = this.ySpeed = 0;
+            this.x = lerp(this.x, this.target.x + fidelity / 2, 0.05);
+            this.y = lerp(this.y, this.target.y + fidelity / 2, 0.05);
+            this.timer += 1;
+          } else
+            if (dist < 10) {
+              this.lightness = lerp(this.lightness, 100, 0.01);
+              this.xSpeed = lerp(this.xSpeed, tx, 0.1);
+              this.ySpeed = lerp(this.ySpeed, ty, 0.1);
+              this.timer += 1;
+            } else {
+              this.xSpeed = lerp(this.xSpeed, tx, 0.02);
+              this.ySpeed = lerp(this.ySpeed, ty, 0.02);
+            }
+        } else {
+          this.ySpeed += 0.05;
+          //this.xSpeed = lerp(this.xSpeed, 0, 0.1);
+          this.size = lerp(this.size, 1, 0.05);
+
+          if (this.y > c2.height) {
+            shards.forEach((shard, idx) => {
+              if (shard === this) {
+                shards.splice(idx, 1);
+              }
+            });
+          }
+        }
+        this.x = this.x + this.xSpeed;
+        this.y = this.y + this.ySpeed;
+      }
+    }
+
+
+    class Rocket {
+      constructor() {
+        const quarterW = c2.width / 4;
+        this.x = quarterW + Math.random() * (c2.width - quarterW);
+        this.y = c2.height - 15;
+        this.angle = Math.random() * Math.PI / 4 - Math.PI / 6;
+        this.blastSpeed = 6 + Math.random() * 7;
+        this.shardCount = 15 + Math.floor(Math.random() * 15);
+        this.xSpeed = Math.sin(this.angle) * this.blastSpeed;
+        this.ySpeed = -Math.cos(this.angle) * this.blastSpeed;
+        this.hue = Math.floor(Math.random() * 360);
+        this.trail = [];
+      }
+      draw() {
+        ctx2.save();
+        ctx2.translate(this.x, this.y);
+        ctx2.rotate(Math.atan2(this.ySpeed, this.xSpeed) + Math.PI / 2);
+        ctx2.fillStyle = `hsl(${this.hue}, 100%, 50%)`;
+        ctx2.fillRect(0, 0, 5, 15);
+        ctx2.restore();
+      }
+      update() {
+        this.x = this.x + this.xSpeed;
+        this.y = this.y + this.ySpeed;
+        this.ySpeed += 0.1;
+      }
+
+      explode() {
+        for (let i = 0; i < 100; i++) {
+          shards.push(new Shard(this.x, this.y, this.hue));
+        }
+      }
+    }
+
+    console.log(GetRequest('val').val)
+    // INITIALIZATION
+    const [c1, c2, c3] = document.querySelectorAll('canvas');
+    const [ctx1, ctx2, ctx3] = [c1, c2, c3].map(c => c.getContext('2d'));
+    const cs = document.getElementById('snow');
+    const ctxs = cs.getContext('2d');
+    const cr = document.getElementById('roses');
+    const ctxr = cr.getContext('2d');
+
+    let fontSize = 200;
+    const rockets = [];
+    const shards = [];
+    const targets = [];
+    const fidelity = 4;
+    let counter = 0;
+    let textWidth = 0;
+    let shouldGenerateRockets = true;
+    let inTransition = false;
+    let advanceScheduled = false;
+    const phrases = ['小笨蛋！ 生日快乐', '愿你天天开心', '爱你闺蜜 ❤️'];
+    let phraseIndex = 0;
+    let cycleComplete = false;
+    let showingRoses = false;
+    const roses = [];
+
+    c2.width = c3.width = cs.width = cr.width = window.innerWidth;
+    c2.height = c3.height = cs.height = cr.height = window.innerHeight;
+
+    ctx1.fillStyle = '#000';
+    ctx3.fillStyle = '#FFF';
+    ctx3.shadowColor = '#FFF';
+    ctx3.shadowBlur = 25;
+
+    function setText(text) {
+      fontSize = 200;
+      textWidth = 99999999;
+
+      // fit font size to viewport width
+      while (textWidth > window.innerWidth) {
+        ctx1.font = `900 ${fontSize--}px Arial`;
+        textWidth = ctx1.measureText(text).width;
+      }
+
+      // render text off-screen and rebuild targets
+      c1.width = textWidth;
+      c1.height = fontSize * 1.5;
+      ctx1.font = `900 ${fontSize}px Arial`;
+      ctx1.fillText(text, 0, fontSize);
+      const imgData = ctx1.getImageData(0, 0, c1.width, c1.height);
+
+      targets.splice(0, targets.length);
+      for (let i = 0, max = imgData.data.length; i < max; i += 4) {
+        const alpha = imgData.data[i + 3];
+        const x = Math.floor(i / 4) % imgData.width;
+        const y = Math.floor(i / 4 / imgData.width);
+        if (alpha && x % fidelity === 0 && y % fidelity === 0) {
+          targets.push({ x, y });
+        }
+      }
+
+      // clear previously painted text pixels
+      ctx3.clearRect(0, 0, c3.width, c3.height);
+      // resume rockets for the new phrase
+      shouldGenerateRockets = true;
+      advanceScheduled = false;
+    }
+
+    function advancePhrase() {
+      if (inTransition) return;
+      inTransition = true;
+      phraseIndex = (phraseIndex + 1) % phrases.length;
+      // Check if we've completed one full cycle
+      if (phraseIndex === 0 && !cycleComplete) {
+        cycleComplete = true;
+        showRoseBouquet();
+        inTransition = false;
+        return;
+      }
+      if (!cycleComplete) {
+        setText(phrases[phraseIndex]);
+      }
+      inTransition = false;
+    }
+
+    // initialize first phrase
+    setText(phrases[0]);
+
+    // ANIMATION LOOP
+    (function loop() {
+      ctx2.fillStyle = "rgba(0, 0, 0, .1)";
+      ctx2.fillRect(0, 0, c2.width, c2.height);
+      //ctx2.clearRect(0, 0, c2.width, c2.height);
+      counter += 1;
+      // generate rockets only while there is work to do for current phrase
+      if (shouldGenerateRockets && counter % 8 === 0) {
+        rockets.push(new Rocket());
+      }
+      rockets.forEach((r, i) => {
+        r.draw();
+        r.update();
+        if (r.ySpeed > 0) {
+          r.explode();
+          rockets.splice(i, 1);
+        }
+      });
+
+      shards.forEach((s, i) => {
+        s.draw();
+        s.update();
+
+        if (s.timer >= s.ttl || s.lightness >= 99) {
+          ctx3.fillRect(s.target.x, s.target.y, fidelity + 1, fidelity + 1);
+          shards.splice(i, 1);
+        }
+      });
+
+      // stop creating new rockets as soon as targets are depleted
+      if (targets.length === 0) {
+        shouldGenerateRockets = false;
+      }
+      // once shards drain, advance to next phrase (schedule only once)
+      if (targets.length === 0 && shards.length === 0 && !advanceScheduled && !cycleComplete) {
+        advanceScheduled = true;
+        setTimeout(advancePhrase, 1500);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+
+    // HELPER FUNCTIONS
+    const lerp = (a, b, t) => Math.abs(b - a) > 0.1 ? a + t * (b - a) : b;
+
+    function getTarget() {
+      if (targets.length > 0) {
+        const idx = Math.floor(Math.random() * targets.length);
+        let { x, y } = targets[idx];
+        targets.splice(idx, 1);
+
+        x += c2.width / 2 - textWidth / 2;
+        y += c2.height / 2 - fontSize / 2;
+
+        return { x, y };
+      }
+    }
+
+    // SNOW OVERLAY
+    class Snowflake {
+      constructor() {
+        this.reset(true);
+      }
+      reset(randomY = false) {
+        this.x = Math.random() * cs.width;
+        this.y = randomY ? Math.random() * cs.height : -10 - Math.random() * cs.height * 0.2;
+        this.r = 1 + Math.random() * 2.5;
+        this.alpha = 0.6 + Math.random() * 0.4;
+        this.vy = 0.5 + Math.random() * 1.2;
+        this.vx = -0.3 + Math.random() * 0.6; // gentle wind
+      }
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        if (this.y - this.r > cs.height || this.x < -10 || this.x > cs.width + 10) {
+          this.reset();
+        }
+      }
+      draw() {
+        ctxs.strokeStyle = `rgba(255,255,255,${this.alpha})`;
+        ctxs.lineWidth = this.r * 0.3;
+        ctxs.lineCap = 'round';
+        
+        // Draw simple 6-pointed star snowflake
+        const size = this.r;
+        for (let i = 0; i < 6; i++) {
+          const angle = (i * Math.PI) / 3;
+          const x1 = this.x + Math.cos(angle) * size;
+          const y1 = this.y + Math.sin(angle) * size;
+          
+          ctxs.beginPath();
+          ctxs.moveTo(this.x, this.y);
+          ctxs.lineTo(x1, y1);
+          ctxs.stroke();
+        }
+      }
+    }
+
+    const snowflakes = new Array(180).fill(0).map(() => new Snowflake());
+    function snowLoop() {
+      ctxs.clearRect(0, 0, cs.width, cs.height);
+      snowflakes.forEach(f => { f.update(); f.draw(); });
+      requestAnimationFrame(snowLoop);
+    }
+    snowLoop();
+
+    // Resize handling
+    function resizeAll() {
+      c2.width = c3.width = cs.width = cr.width = window.innerWidth;
+      c2.height = c3.height = cs.height = cr.height = window.innerHeight;
+      // rebuild current phrase to adjust centering offsets
+      if (!cycleComplete) {
+        setText(phrases[phraseIndex]);
+      }
+    }
+    window.addEventListener('resize', resizeAll);
+
+    // ROSE BOUQUET
+    class Rose {
+      constructor(x, startY, targetY, delay = 0) {
+        this.x = x;
+        this.startY = startY;
+        this.y = startY;
+        this.targetY = targetY;
+        this.baseY = cr.height;
+        this.size = 0;
+        this.targetSize = 35 + Math.random() * 15;
+        this.hue = 345 + Math.random() * 15; // red to pink
+        this.delay = delay;
+        this.age = 0;
+        this.growthProgress = 0;
+        this.rotation = Math.random() * Math.PI * 2;
+      }
+      
+      update() {
+        if (this.age < this.delay) {
+          this.age++;
+          return;
+        }
+        
+        // Grow stem upward
+        if (this.growthProgress < 1) {
+          this.growthProgress += 0.015;
+          this.y = this.startY + (this.targetY - this.startY) * this.easeOut(this.growthProgress);
+        }
+        
+        // Bloom flower after stem grows
+        if (this.growthProgress > 0.5 && this.size < this.targetSize) {
+          this.size += 0.8;
+        }
+        this.age++;
+      }
+      
+      easeOut(t) {
+        return 1 - Math.pow(1 - t, 3);
+      }
+      
+      draw() {
+        if (this.age < this.delay) return;
+        
+        // Draw stem with curve
+        const stemLength = this.baseY - this.y;
+        if (stemLength > 0) {
+          const stemTop = this.y + this.size * 0.8;
+          const stemMid = this.baseY - stemLength * 0.5;
+          
+          // Curved stem with gradient
+          const stemGradient = ctxr.createLinearGradient(this.x - 3, this.baseY, this.x + 3, stemTop);
+          stemGradient.addColorStop(0, `hsl(120, 55%, 25%)`);
+          stemGradient.addColorStop(0.5, `hsl(120, 65%, 35%)`);
+          stemGradient.addColorStop(1, `hsl(120, 60%, 40%)`);
+          
+          ctxr.strokeStyle = stemGradient;
+          ctxr.lineWidth = 5;
+          ctxr.lineCap = 'round';
+          ctxr.lineJoin = 'round';
+          ctxr.beginPath();
+          ctxr.moveTo(this.x, this.baseY);
+          ctxr.bezierCurveTo(
+            this.x - 8, stemMid,
+            this.x - 5, stemTop * 0.7,
+            this.x, stemTop
+          );
+          ctxr.stroke();
+          
+          // Draw multiple leaves along stem
+          if (this.growthProgress > 0.2) {
+            const leafCount = Math.floor(this.growthProgress * 8);
+            for (let leaf = 0; leaf < leafCount; leaf++) {
+              const pos = 0.2 + (leaf / 8) * 0.75;
+              const leafY = this.baseY - stemLength * pos;
+              const side = leaf % 2 === 0 ? 1 : -1;
+              const leafRotation = side > 0 ? -0.3 : 0.3;
+              
+              // Leaf gradient
+              const leafGradient = ctxr.createLinearGradient(
+                this.x, leafY,
+                this.x + side * 35, leafY - 12
+              );
+              leafGradient.addColorStop(0, `hsl(110, 70%, 40%)`);
+              leafGradient.addColorStop(0.6, `hsl(120, 75%, 45%)`);
+              leafGradient.addColorStop(1, `hsl(130, 70%, 38%)`);
+              
+              ctxr.fillStyle = leafGradient;
+              ctxr.strokeStyle = `hsl(120, 65%, 35%)`;
+              ctxr.lineWidth = 1;
+              
+              ctxr.save();
+              ctxr.translate(this.x, leafY);
+              ctxr.rotate(leafRotation);
+              
+              // Leaf shape - pointed oval
+              ctxr.beginPath();
+              ctxr.moveTo(0, 0);
+              ctxr.quadraticCurveTo(side * 20, -8, side * 35, -12);
+              ctxr.quadraticCurveTo(side * 20, -5, 0, 0);
+              ctxr.closePath();
+              ctxr.fill();
+              ctxr.stroke();
+              
+              // Leaf vein
+              ctxr.strokeStyle = `hsla(120, 80%, 50%, 0.5)`;
+              ctxr.lineWidth = 0.5;
+              ctxr.beginPath();
+              ctxr.moveTo(0, 0);
+              ctxr.quadraticCurveTo(side * 15, -8, side * 35, -12);
+              ctxr.stroke();
+              
+              ctxr.restore();
+            }
+          }
+        }
+        
+        // Draw rose bloom
+        if (this.size > 0) {
+          const currentSize = this.size;
+          
+          // Outer petals (5 large petals)
+          for (let i = 0; i < 5; i++) {
+            const angle = (i / 5) * Math.PI * 2 + this.rotation;
+            const petalLength = currentSize * 0.9;
+            const petalWidth = currentSize * 0.6;
+            
+            ctxr.save();
+            ctxr.translate(this.x, this.y);
+            ctxr.rotate(angle);
+            
+            // Petal gradient
+            const gradient = ctxr.createRadialGradient(0, petalLength * 0.3, 0, 0, 0, petalLength);
+            gradient.addColorStop(0, `hsl(${this.hue}, 90%, 70%)`);
+            gradient.addColorStop(0.7, `hsl(${this.hue}, 85%, 55%)`);
+            gradient.addColorStop(1, `hsl(${this.hue}, 80%, 45%)`);
+            ctxr.fillStyle = gradient;
+            
+            // Draw petal shape using bezier curves
+            ctxr.beginPath();
+            ctxr.moveTo(0, 0);
+            ctxr.bezierCurveTo(
+              -petalWidth * 0.5, petalLength * 0.3,
+              -petalWidth * 0.3, petalLength * 0.8,
+              0, petalLength
+            );
+            ctxr.bezierCurveTo(
+              petalWidth * 0.3, petalLength * 0.8,
+              petalWidth * 0.5, petalLength * 0.3,
+              0, 0
+            );
+            ctxr.closePath();
+            ctxr.fill();
+            
+            // Petal edge highlight
+            ctxr.strokeStyle = `hsla(${this.hue}, 90%, 75%, 0.6)`;
+            ctxr.lineWidth = 1;
+            ctxr.stroke();
+            
+            ctxr.restore();
+          }
+          
+          // Middle layer petals
+          for (let i = 0; i < 5; i++) {
+            const angle = (i / 5) * Math.PI * 2 + this.rotation + 0.3;
+            const petalLength = currentSize * 0.6;
+            const petalWidth = currentSize * 0.4;
+            
+            ctxr.save();
+            ctxr.translate(this.x, this.y);
+            ctxr.rotate(angle);
+            
+            ctxr.fillStyle = `hsl(${this.hue - 5}, 88%, 60%)`;
+            ctxr.beginPath();
+            ctxr.moveTo(0, 0);
+            ctxr.bezierCurveTo(
+              -petalWidth * 0.4, petalLength * 0.4,
+              -petalWidth * 0.2, petalLength * 0.9,
+              0, petalLength
+            );
+            ctxr.bezierCurveTo(
+              petalWidth * 0.2, petalLength * 0.9,
+              petalWidth * 0.4, petalLength * 0.4,
+              0, 0
+            );
+            ctxr.closePath();
+            ctxr.fill();
+            ctxr.restore();
+          }
+          
+          // Inner petals (tighter spiral)
+          for (let i = 0; i < 8; i++) {
+            const angle = (i / 8) * Math.PI * 2 + this.rotation * 1.5;
+            const radius = currentSize * 0.25;
+            const px = this.x + Math.cos(angle) * radius;
+            const py = this.y + Math.sin(angle) * radius;
+            
+            ctxr.fillStyle = `hsl(${this.hue - 10}, 85%, 50%)`;
+            ctxr.beginPath();
+            ctxr.ellipse(px, py, currentSize * 0.15, currentSize * 0.2, angle, 0, Math.PI * 2);
+            ctxr.fill();
+          }
+          
+          // Center bud
+          const centerGradient = ctxr.createRadialGradient(
+            this.x, this.y, 0,
+            this.x, this.y, currentSize * 0.2
+          );
+          centerGradient.addColorStop(0, `hsl(${this.hue - 20}, 75%, 40%)`);
+          centerGradient.addColorStop(1, `hsl(${this.hue - 15}, 80%, 45%)`);
+          ctxr.fillStyle = centerGradient;
+          ctxr.beginPath();
+          ctxr.arc(this.x, this.y, currentSize * 0.18, 0, Math.PI * 2);
+          ctxr.fill();
+        }
+      }
+    }
+
+    function showRoseBouquet() {
+      showingRoses = true;
+      shouldGenerateRockets = false;
+      
+      // Clear fireworks and text
+      ctx2.clearRect(0, 0, c2.width, c2.height);
+      ctx3.clearRect(0, 0, c3.width, c3.height);
+      
+      // Create roses growing from bottom
+      const centerX = cr.width / 2;
+      const baseY = cr.height + 50; // Start below screen
+      const count = 50;
+      const spread = 800;
+      
+      for (let i = 0; i < count; i++) {
+        const x = centerX + (Math.random() - 0.5) * spread;
+        const targetY = cr.height * 0.4 + (Math.random() - 0.5) * 120;
+        const delay = i * 8;
+        roses.push(new Rose(x, baseY, targetY, delay));
+      }
+      
+      roseLoop();
+    }
+
+    function roseLoop() {
+      if (!showingRoses) return;
+      
+      ctxr.clearRect(0, 0, cr.width, cr.height);
+      
+      roses.forEach(r => {
+        r.update();
+        r.draw();
+      });
+      
+      requestAnimationFrame(roseLoop);
+    }
+
+
+  </script>
+  <script src="../js/romance.js"></script>
+  <audio src="../music/2.mp3" autoplay="autoplay" loop="loop"></audio>
+</body>
+
+</html>
